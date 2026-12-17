@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analysis Board</title>
+
+  <!-- Chessboard.js CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="index.html" class="back-link">&larr; Home</a>
+    <h2>Stockfish Analysis Board</h2>
+  </header>
+
+  <main class="analyzer-layout">
+    <!-- Left: Eval Bar + Board + Controls -->
+    <div class="board-section">
+      <div class="board-wrapper">
+        <div class="eval-bar">
+          <div id="eval-fill" class="eval-fill"></div>
+          <span id="eval-label" class="eval-label">0.0</span>
+        </div>
+        <div id="board" style="width: 480px"></div>
+      </div>
+
+      <div class="controls">
+        <button id="btn-flip">Flip Board</button>
+        <button id="btn-undo">Undo</button>
+        <button id="btn-reset">Reset</button>
+      </div>
+    </div>
+
+    <!-- Right: Engine Output & Moves -->
+    <div class="panel-section">
+      <div class="card">
+        <h3>Engine Analysis</h3>
+        <p><strong>Status:</strong> <span id="engine-status">Loading Stockfish...</span></p>
+        <p><strong>Eval:</strong> <span id="engine-eval">0.00</span></p>
+        <p><strong>Depth:</strong> <span id="engine-depth">0</span></p>
+        <p><strong>Best Line:</strong></p>
+        <div id="engine-pv" class="mono-box">-</div>
+      </div>
+
+      <div class="card">
+        <h3>Moves (PGN)</h3>
+        <div id="move-history" class="mono-box">No moves yet.</div>
+      </div>
+
+      <div class="card">
+        <h3>Current FEN</h3>
+        <input type="text" id="fen-input" readonly />
+      </div>
+    </div>
+  </main>
+
+  <!-- Libraries -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
