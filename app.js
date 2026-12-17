@@ -2,7 +2,7 @@
 const game = new Chess();
 
 // IMPORTANT: Match this path to the exact .js file you downloaded from nmrugg/stockfish.js
-const engine = new Worker('stockfish/stockfish-lite-single.js');
+const engine = new Worker('Stockfish/stockfish-19-lite-single.js');
 
 const statusEl = document.getElementById('engine-status');
 const evalEl = document.getElementById('engine-eval');
