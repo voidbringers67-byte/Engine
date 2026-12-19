@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PGN Miss Puzzles</title>
+  <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="index.html" class="back-link">&larr; Home</a>
+    <h2>PGN Miss-to-Puzzle Trainer</h2>
+  </header>
+
+  <main class="analyzer-layout">
+    <!-- Left: Interactive Puzzle Board -->
+    <div class="board-section">
+      <div class="board-wrapper">
+        <div id="puzzle-board" style="width: 480px"></div>
+      </div>
+
+      <div class="controls" style="margin-left: 0; margin-top: 1rem;">
+        <button id="btn-replay">Replay Bad Move</button>
+        <button id="btn-hint">Hint</button>
+        <button id="btn-solution">Show Solution</button>
+        <button id="btn-next">Next Puzzle &rarr;</button>
+      </div>
+    </div>
+
+    <!-- Right: Upload, Settings, Progress & Puzzle List -->
+    <div class="panel-section" style="width: 380px;">
+      <div class="card">
+        <h3>1. Load Game (PGN)</h3>
+        <input type="file" id="pgn-file" accept=".pgn,.txt" style="margin-bottom: 0.6rem; width: 100%;" />
+        <textarea id="pgn-text" rows="5" placeholder="Or paste PGN here..."
+          style="width:100%; background:#161512; color:#ccc; border:1px solid #333; padding:0.5rem; border-radius:4px; font-family:monospace; font-size:0.8rem;"></textarea>
+
+        <div style="display:flex; gap:0.5rem; margin-top:0.6rem; font-size:0.85rem; align-items:center; flex-wrap:wrap;">
+          <label>Min Gain: <input type="number" id="gain-threshold" value="2.0" step="0.5" min="0.5" style="width:55px; background:#161512; color:#fff; border:1px solid #444; padding:2px;"></label>
+          <label>Min Drop: <input type="number" id="drop-threshold" value="2.0" step="0.5" min="0.5" style="width:55px; background:#161512; color:#fff; border:1px solid #444; padding:2px;"></label>
+          <label>Depth: <input type="number" id="scan-depth" value="10" min="6" max="16" style="width:45px; background:#161512; color:#fff; border:1px solid #444; padding:2px;"></label>
+        </div>
+
+        <button id="btn-analyze" style="width:100%; margin-top:0.75rem; background:#629924; font-weight:600;">
+          Scan PGN for Misses
+        </button>
+
+        <p id="scan-status" style="margin-top:0.6rem; font-size:0.85rem; color:#aaa;">
+          Engine: Loading Stockfish...
+        </p>
+        <div style="width:100%; height:6px; background:#333; border-radius:3px; overflow:hidden; margin-top:4px;">
+          <div id="scan-progress" style="width:0%; height:100%; background:#629924; transition:width 0.15s;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>2. Active Puzzle</h3>
+        <p id="puzzle-info" style="font-size:0.9rem; color:#ccc;">Upload and scan a PGN to generate puzzles.</p>
+        <p id="puzzle-feedback" style="margin-top:0.5rem; font-weight:600; min-height:1.2rem;"></p>
+      </div>
+
+      <div class="card">
+        <h3>3. Detected Misses (<span id="miss-count">0</span>)</h3>
+        <div id="puzzle-list" class="mono-box" style="max-height:180px; overflow-y:auto;">
+          None yet.
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+  <script src="puzzles.js"></script>
+</body>
+</html>
