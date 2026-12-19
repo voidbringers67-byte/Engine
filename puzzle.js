@@ -40,9 +40,14 @@ const board = Chessboard('puzzle-board', {
 
 // Stockfish UCI Handler
 engine.onmessage = (event) => {
-  const line = event.data;
+  const line = String(event.data || '');
 
-  if (line === 'readyok') {
+  if (line.includes('uciok')) {
+    engine.postMessage('isready');
+    return;
+  }
+
+  if (line.includes('readyok')) {
     engineReady = true;
     statusEl.textContent = 'Engine: Ready to scan PGN.';
     return;
@@ -77,7 +82,6 @@ engine.onerror = (err) => {
 };
 
 engine.postMessage('uci');
-engine.postMessage('isready');
 
 // Helper: Evaluate a single FEN from White's perspective (in pawns)
 function evaluateFen(fen, depth) {
