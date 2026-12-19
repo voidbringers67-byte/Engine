@@ -1,5 +1,5 @@
 // IMPORTANT: Match this path to the exact .js file inside your /stockfish/ folder
-const STOCKFISH_PATH = 'stockfish/stockfish-lite-single.js';
+const STOCKFISH_PATH = 'Stockfish/stockfish-19-lite-single.js';
 
 const engine = new Worker(STOCKFISH_PATH);
 let engineReady = false;
