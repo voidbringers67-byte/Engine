@@ -98,94 +98,136 @@ function evaluateFen(fen, depth) {
   });
 }
 
-// File Upload -> Textarea
-pgnFileEl.addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => { pgnTextEl.value = reader.result; };
-  reader.readAsText(file);
+// Store uploaded PGN strings (each file can contain 1 or more games)
+let loadedGames = [];
+
+// File Upload -> Read ALL selected files
+pgnFileEl.addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files);
+  if (files.length === 0) return;
+
+  loadedGames = [];
+  const combinedTexts = [];
+
+  for (const file of files) {
+    const text = await file.text();
+    combinedTexts.push(text.trim());
+
+    // Split a file into individual games if it contains multiple [Event ...] blocks
+    const chunks = text.split(/(?=\[Event\s)/g).map(c => c.trim()).filter(Boolean);
+    chunks.forEach((pgnChunk, idx) => {
+      const label = chunks.length > 1 ? `${file.name} (Game ${idx + 1})` : file.name;
+      loadedGames.push({ name: label, pgn: pgnChunk });
+    });
+  }
+
+  pgnTextEl.value = combinedTexts.join('\n\n');
+  statusEl.textContent = `Loaded ${loadedGames.length} game(s) from ${files.length} file(s). Ready to scan!`;
 });
 
-// Scan PGN for Misses
+// Helper: Parse games from either uploaded files or pasted text
+function getGamesToScan() {
+  if (loadedGames.length > 0) return loadedGames;
+
+  const rawText = pgnTextEl.value.trim();
+  if (!rawText) return [];
+
+  const chunks = rawText.split(/(?=\[Event\s)/g).map(c => c.trim()).filter(Boolean);
+  return chunks.map((pgnChunk, idx) => ({
+    name: chunks.length > 1 ? `Pasted Game ${idx + 1}` : 'Pasted Game',
+    pgn: pgnChunk
+  }));
+}
+
+// Scan ALL games and combine misses into one puzzle set
 document.getElementById('btn-analyze').addEventListener('click', async () => {
   if (!engineReady) {
     statusEl.textContent = 'Wait for Stockfish to finish loading...';
     return;
   }
 
-  const pgn = pgnTextEl.value.trim();
-  const fullGame = new Chess();
-  if (!pgn || !fullGame.load_pgn(pgn)) {
-    statusEl.textContent = 'Invalid PGN! Please check the format.';
+  const games = getGamesToScan();
+  if (games.length === 0) {
+    statusEl.textContent = 'Please upload or paste at least one PGN first.';
     return;
   }
 
-  const history = fullGame.history({ verbose: true });
   const gainThreshold = parseFloat(document.getElementById('gain-threshold').value) || 2.0;
   const dropThreshold = parseFloat(document.getElementById('drop-threshold').value) || 2.0;
   const depth = parseInt(document.getElementById('scan-depth').value, 10) || 10;
 
-  // Build FEN list for every ply (0 = start, 1 = after move 1, ...)
-  const temp = new Chess();
-  const fens = [temp.fen()];
-  for (const m of history) {
-    temp.move(m);
-    fens.push(temp.fen());
-  }
-
-  statusEl.textContent = `Scanning ${history.length} half-moves at depth ${depth}...`;
+  puzzles = [];
   progressEl.style.width = '0%';
 
-  const evals = [];
-  for (let i = 0; i < fens.length; i++) {
-    const res = await evaluateFen(fens[i], depth);
-    evals.push(res);
-    progressEl.style.width = `${Math.round(((i + 1) / fens.length) * 100)}%`;
-    statusEl.textContent = `Scanning ply ${i + 1} / ${fens.length}...`;
-  }
+  for (let gIdx = 0; gIdx < games.length; gIdx++) {
+    const gameEntry = games[gIdx];
+    const fullGame = new Chess();
 
-  // Detect "Miss" pattern:
-  // Ply i is opponent's bad move -> eval jumps in player's favor by >= gainThreshold
-  // Ply i+1 is player's miss -> eval drops back down by >= dropThreshold
-  puzzle = [];
-  for (let i = 0; i < history.length - 1; i++) {
-    const badMove = history[i];
-    const missMove = history[i + 1];
-    const playerColor = missMove.color; // 'w' or 'b'
-    const mult = playerColor === 'w' ? 1 : -1;
+    if (!fullGame.load_pgn(gameEntry.pgn)) {
+      console.warn(`Skipped invalid PGN: ${gameEntry.name}`);
+      continue;
+    }
 
-    const evalBeforeBad = evals[i].score * mult;
-    const evalAfterBad = evals[i + 1].score * mult;
-    const evalAfterMiss = evals[i + 2].score * mult;
+    const history = fullGame.history({ verbose: true });
+    const temp = new Chess();
+    const fens = [temp.fen()];
+    for (const m of history) {
+      temp.move(m);
+      fens.push(temp.fen());
+    }
 
-    const gain = evalAfterBad - evalBeforeBad;
-    const drop = evalAfterBad - evalAfterMiss;
+    const evals = [];
+    for (let i = 0; i < fens.length; i++) {
+      const res = await evaluateFen(fens[i], depth);
+      evals.push(res);
 
-    if (gain >= gainThreshold && drop >= dropThreshold) {
-      puzzle.push({
-        moveNumber: Math.floor((i + 1) / 2) + 1,
-        playerColor,
-        fenBeforeBadMove: fens[i],
-        fenAfterBadMove: fens[i + 1],
-        badMoveSan: badMove.san,
-        badMoveObj: { from: badMove.from, to: badMove.to, promotion: badMove.promotion },
-        missMoveSan: missMove.san,
-        bestMoveUci: evals[i + 1].bestMove,
-        gain: gain.toFixed(1),
-        drop: drop.toFixed(1)
-      });
+      // Overall progress bar across all games
+      const gameFraction = (i + 1) / fens.length;
+      const totalPct = Math.round(((gIdx + gameFraction) / games.length) * 100);
+      progressEl.style.width = `${totalPct}%`;
+      statusEl.textContent = `Game ${gIdx + 1}/${games.length} (${gameEntry.name}): ply ${i + 1}/${fens.length}`;
+    }
+
+    // Detect misses in this game and push to the combined puzzles array
+    for (let i = 0; i < history.length - 1; i++) {
+      const badMove = history[i];
+      const missMove = history[i + 1];
+      const playerColor = missMove.color;
+      const mult = playerColor === 'w' ? 1 : -1;
+
+      const evalBeforeBad = evals[i].score * mult;
+      const evalAfterBad = evals[i + 1].score * mult;
+      const evalAfterMiss = evals[i + 2].score * mult;
+
+      const gain = evalAfterBad - evalBeforeBad;
+      const drop = evalAfterBad - evalAfterMiss;
+
+      if (gain >= gainThreshold && drop >= dropThreshold) {
+        puzzles.push({
+          gameName: gameEntry.name,
+          moveNumber: Math.floor((i + 1) / 2) + 1,
+          playerColor,
+          fenBeforeBadMove: fens[i],
+          fenAfterBadMove: fens[i + 1],
+          badMoveSan: badMove.san,
+          badMoveObj: { from: badMove.from, to: badMove.to, promotion: badMove.promotion },
+          missMoveSan: missMove.san,
+          bestMoveUci: evals[i + 1].bestMove,
+          gain: gain.toFixed(1),
+          drop: drop.toFixed(1)
+        });
+      }
     }
   }
 
-  missCountEl.textContent = puzzle.length;
+  missCountEl.textContent = puzzles.length;
   renderPuzzleList();
 
-  if (puzzle.length > 0) {
-    statusEl.textContent = `Done! Found ${puzzle.length} miss puzzle(s).`;
+  if (puzzles.length > 0) {
+    statusEl.textContent = `Done! Scanned ${games.length} game(s) and found ${puzzles.length} puzzle(s).`;
     loadPuzzle(0);
   } else {
-    statusEl.textContent = 'Done! No misses found with current thresholds.';
+    statusEl.textContent = `Done! Scanned ${games.length} game(s), no misses found.`;
     puzzleInfoEl.textContent = 'Try lowering Min Gain / Min Drop and scanning again.';
   }
 });
