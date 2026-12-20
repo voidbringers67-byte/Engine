@@ -171,20 +171,6 @@ function getGamesToScan() {
   return splitMultiPgn(pgnTextEl.value, 'Pasted Game');
 }
 
-// Helper: Parse games from either uploaded files or pasted text
-function getGamesToScan() {
-  if (loadedGames.length > 0) return loadedGames;
-
-  const rawText = pgnTextEl.value.trim();
-  if (!rawText) return [];
-
-  const chunks = rawText.split(/(?=\[Event\s)/g).map(c => c.trim()).filter(Boolean);
-  return chunks.map((pgnChunk, idx) => ({
-    name: chunks.length > 1 ? `Pasted Game ${idx + 1}` : 'Pasted Game',
-    pgn: pgnChunk
-  }));
-}
-
 // Scan ALL games and combine misses into one puzzle set
 document.getElementById('btn-analyze').addEventListener('click', async () => {
   if (!engineReady) {
@@ -202,7 +188,7 @@ document.getElementById('btn-analyze').addEventListener('click', async () => {
   const dropThreshold = parseFloat(document.getElementById('drop-threshold').value) || 2.0;
   const depth = parseInt(document.getElementById('scan-depth').value, 10) || 10;
 
-  puzzles = [];
+  puzzle = [];
   progressEl.style.width = '0%';
 
   for (let gIdx = 0; gIdx < games.length; gIdx++) {
@@ -249,7 +235,7 @@ document.getElementById('btn-analyze').addEventListener('click', async () => {
       const drop = evalAfterBad - evalAfterMiss;
 
       if (gain >= gainThreshold && drop >= dropThreshold) {
-        puzzles.push({
+        puzzle.push({
           gameName: gameEntry.name,
           moveNumber: Math.floor((i + 1) / 2) + 1,
           playerColor,
@@ -266,11 +252,11 @@ document.getElementById('btn-analyze').addEventListener('click', async () => {
     }
   }
 
-  missCountEl.textContent = puzzles.length;
+  missCountEl.textContent = puzzle.length;
   renderPuzzleList();
 
-  if (puzzles.length > 0) {
-    statusEl.textContent = `Done! Scanned ${games.length} game(s) and found ${puzzles.length} puzzle(s).`;
+  if (puzzle.length > 0) {
+    statusEl.textContent = `Done! Scanned ${games.length} game(s) and found ${puzzle.length} puzzle(s).`;
     loadPuzzle(0);
   } else {
     statusEl.textContent = `Done! Scanned ${games.length} game(s), no misses found.`;
