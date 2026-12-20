@@ -83,6 +83,47 @@ engine.onerror = (err) => {
 
 engine.postMessage('uci');
 
+/**
+ * Splits a PGN string containing 1 or more games into an array of { name, pgn } objects.
+ * Works for standard PGNs with [Event ...] headers as well as headerless games.
+ */
+function splitMultiPgn(rawText, fallbackName = 'Game') {
+  const normalized = rawText.replace(/\r\n/g, '\n').trim();
+  if (!normalized) return [];
+
+  let chunks = [];
+
+  // 1. Standard case: split before each [Event "..."] header
+  if (/^\[Event\s/m.test(normalized)) {
+    chunks = normalized
+      .split(/(?=^\[Event\s)/gm)
+      .map(c => c.trim())
+      .filter(Boolean);
+  } else {
+    // 2. Fallback for headerless PGNs: split after game termination markers (1-0, 0-1, 1/2-1/2, *)
+    chunks = normalized
+      .split(/(?<=\s(?:1-0|0-1|1\/2-1\/2|\*))\s*\n+/g)
+      .map(c => c.trim())
+      .filter(Boolean);
+  }
+
+  return chunks.map((pgnChunk, idx) => {
+    const whiteMatch = pgnChunk.match(/\[White\s+"([^"]+)"\]/);
+    const blackMatch = pgnChunk.match(/\[Black\s+"([^"]+)"\]/);
+
+    let label;
+    if (whiteMatch && blackMatch) {
+      label = `${whiteMatch[1]} vs ${blackMatch[1]}`;
+    } else if (chunks.length > 1) {
+      label = `${fallbackName} (Game ${idx + 1})`;
+    } else {
+      label = fallbackName;
+    }
+
+    return { name: label, pgn: pgnChunk };
+  });
+}
+
 // Helper: Evaluate a single FEN from White's perspective (in pawns)
 function evaluateFen(fen, depth) {
   return new Promise((resolve) => {
@@ -101,7 +142,7 @@ function evaluateFen(fen, depth) {
 // Store uploaded PGN strings (each file can contain 1 or more games)
 let loadedGames = [];
 
-// File Upload -> Read ALL selected files
+// File Upload -> Read ALL selected files and split any multi-game PGNs
 pgnFileEl.addEventListener('change', async (e) => {
   const files = Array.from(e.target.files);
   if (files.length === 0) return;
@@ -112,18 +153,23 @@ pgnFileEl.addEventListener('change', async (e) => {
   for (const file of files) {
     const text = await file.text();
     combinedTexts.push(text.trim());
-
-    // Split a file into individual games if it contains multiple [Event ...] blocks
-    const chunks = text.split(/(?=\[Event\s)/g).map(c => c.trim()).filter(Boolean);
-    chunks.forEach((pgnChunk, idx) => {
-      const label = chunks.length > 1 ? `${file.name} (Game ${idx + 1})` : file.name;
-      loadedGames.push({ name: label, pgn: pgnChunk });
-    });
+    loadedGames.push(...splitMultiPgn(text, file.name));
   }
 
   pgnTextEl.value = combinedTexts.join('\n\n');
   statusEl.textContent = `Loaded ${loadedGames.length} game(s) from ${files.length} file(s). Ready to scan!`;
 });
+
+// Reset loadedGames if the user manually edits/pastes into the textarea
+pgnTextEl.addEventListener('input', () => {
+  loadedGames = [];
+});
+
+// Helper: Parse games from either uploaded files or pasted text
+function getGamesToScan() {
+  if (loadedGames.length > 0) return loadedGames;
+  return splitMultiPgn(pgnTextEl.value, 'Pasted Game');
+}
 
 // Helper: Parse games from either uploaded files or pasted text
 function getGamesToScan() {
